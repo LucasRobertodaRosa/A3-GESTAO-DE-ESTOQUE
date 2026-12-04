@@ -29,6 +29,9 @@ Opção nova em `MENUS` aparece no site sem mexer em `web.py`.
 | `/` | GET | painel com os indicadores de `relatorios.indicadores_gerais` |
 | `/m/<grupo>/<item>` | GET, POST | formulário e resultado de uma opção de `MENUS` |
 | `/m/<grupo>/<item>/csv` | GET | baixa em CSV a tabela de uma consulta (mesmos filtros, na URL) |
+| `/categorias` | GET | categorias com nº de produtos, unidades, valor e alertas; cada uma abre a página abaixo |
+| `/categorias/<id>` | GET | produtos da categoria, com medidor de nível e filtro |
+| `/produtos/<id>` | GET | nível, dados e últimas movimentações do produto, com atalhos para entrada, saída, ajuste e edição |
 
 Consultas sem filtros (listagens, estoque atual) abrem direto no GET. Operações que gravam
 usam POST, depois redirecionam (padrão Post/Redirect/Get) e mostram a confirmação.
