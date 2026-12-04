@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block titulo %}Categorias — Estoque{% endblock %}
+{% block conteudo %}
+<header class="pagina-topo">
+  <div>
+    <h1>Categorias</h1>
+    <p class="subtitulo">Escolha uma categoria para ver os produtos dentro dela.</p>
+  </div>
+  {% if url_nova %}<div class="atalhos"><a class="botao" href="{{ url_nova }}">Nova categoria</a></div>{% endif %}
+</header>
+
+{% if categorias %}
+<ul class="grade-categorias">
+  {% for c in categorias %}
+  <li>
+    <a class="categoria {{ 'com-alerta' if c.em_alerta }}" href="{{ url_for('categoria', cid=c.id) }}">
+      <span class="categoria-nome">{{ c.categoria }}</span>
+      <span class="categoria-descricao">{{ c.descricao or 'Sem descrição' }}</span>
+      <dl class="categoria-numeros">
+        <div><dt>Produtos</dt><dd>{{ c.produtos }}</dd></div>
+        <div><dt>Unidades</dt><dd>{{ c.unidades }}</dd></div>
+        <div><dt>Valor</dt><dd>{{ c.valor_total|moeda }}</dd></div>
+      </dl>
+      <svg class="barra" viewBox="0 0 100 6" preserveAspectRatio="none" role="img"
+           aria-label="Participação no valor do estoque">
+        <rect class="trilho" width="100" height="6" rx="1.5"/>
+        <rect class="enchimento" width="{{ c.barra }}" height="6" rx="1.5"/>
+      </svg>
+      {% if c.em_alerta %}
+      <span class="selo baixo">{{ c.em_alerta }} {{ 'produto precisa' if c.em_alerta == 1 else 'produtos precisam' }} de reposição</span>
+      {% elif c.produtos %}
+      <span class="selo ok">Tudo em dia</span>
+      {% else %}
+      <span class="selo inativo">Sem produtos</span>
+      {% endif %}
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="vazio">Nenhuma categoria cadastrada ainda.{% if url_nova %} <a href="{{ url_nova }}">Cadastrar a primeira categoria</a>.{% endif %}</p>
+{% endif %}
+{% endblock %}

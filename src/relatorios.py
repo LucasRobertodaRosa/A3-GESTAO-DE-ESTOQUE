@@ -244,3 +244,51 @@ def indicadores_gerais(conexao=None):
     finally:
         if deve_fechar:
             conn.close()
+
+
+def resumo_por_categoria(conexao=None):
+    """Uma linha por categoria, com o que há de estoque nela (só produtos ativos).
+
+    Cada item traz: id, categoria, descricao, produtos (quantidade de produtos
+    ativos), unidades, valor_total e em_alerta (produtos sem estoque ou abaixo
+    do mínimo). Categorias sem produtos aparecem com zeros.
+    """
+    conn, deve_fechar = _obter_conexao(conexao)
+    try:
+        cursor = conn.execute(
+            """
+            SELECT
+                c.id,
+                c.nome AS categoria,
+                c.descricao,
+                COUNT(p.id) AS produtos,
+                COALESCE(SUM(p.estoque_atual), 0) AS unidades,
+                COALESCE(SUM(p.preco * p.estoque_atual), 0) AS valor_total,
+                COALESCE(SUM(CASE WHEN p.estoque_atual < p.estoque_minimo
+                                  OR p.estoque_atual = 0 THEN 1 END), 0) AS em_alerta
+            FROM categorias c
+            LEFT JOIN produtos p ON p.categoria_id = c.id AND p.ativo = 1
+            GROUP BY c.id
+            """
+        )
+        resumo = _linhas_para_dicts(cursor)
+        for item in resumo:
+            item["valor_total"] = round(item["valor_total"], 2)
+        return sorted(resumo, key=lambda item: _chave_nome(item["categoria"]))
+    finally:
+        if deve_fechar:
+            conn.close()
+
+
+def movimentacoes_recentes(limite=8, conexao=None):
+    """As últimas movimentações (entradas e saídas), da mais recente à mais antiga."""
+    conn, deve_fechar = _obter_conexao(conexao)
+    try:
+        cursor = conn.execute(
+            _SQL_MOVIMENTACOES + " ORDER BY m.data_hora DESC, m.id DESC LIMIT ?",
+            (int(limite),),
+        )
+        return _linhas_para_dicts(cursor)
+    finally:
+        if deve_fechar:
+            conn.close()

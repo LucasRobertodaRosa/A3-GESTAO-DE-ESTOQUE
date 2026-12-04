@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "_nivel.html" import medidor %}
+{% block titulo %}{{ categoria.nome }} — Estoque{% endblock %}
+{% block conteudo %}
+<header class="pagina-topo">
+  <div>
+    <a class="voltar" href="{{ url_for('categorias') }}"><svg class="icone" aria-hidden="true"><use href="#i-voltar"/></svg>Categorias</a>
+    <h1>{{ categoria.nome }}</h1>
+    {% if categoria.descricao %}<p class="subtitulo">{{ categoria.descricao }}</p>{% endif %}
+  </div>
+  <div class="atalhos">
+    {% if url_novo_produto %}<a class="botao" href="{{ url_novo_produto }}">Cadastrar produto aqui</a>{% endif %}
+    {% if url_editar %}<a class="botao secundario" href="{{ url_editar }}">Editar categoria</a>{% endif %}
+  </div>
+</header>
+
+<dl class="resumo" aria-label="Resumo da categoria">
+  <div><dt>Produtos ativos</dt><dd>{{ resumo.produtos }}</dd></div>
+  <div><dt>Unidades em estoque</dt><dd>{{ resumo.unidades }}</dd></div>
+  <div><dt>Valor em estoque</dt><dd>{{ resumo.valor|moeda }}</dd></div>
+  <div class="{{ 'alerta' if resumo.alertas }}"><dt>Precisam de reposição</dt><dd>{{ resumo.alertas }}</dd></div>
+</dl>
+
+{% if produtos %}
+<div class="ferramentas">
+  <label class="busca"><span class="so-leitor">Filtrar produtos</span>
+    <input type="search" placeholder="Filtrar por nome ou código" data-filtrar="#tabela-produtos" autocomplete="off"></label>
+  <p class="total" data-contagem="#tabela-produtos">{{ produtos|length }} registro{{ 's' if produtos|length != 1 }}</p>
+</div>
+<div class="tabela-rolavel">
+  <table id="tabela-produtos">
+    <thead><tr>
+      <th scope="col">Código</th><th scope="col">Produto</th>
+      <th scope="col" class="num">Estoque</th><th scope="col" class="num">Mínimo</th>
+      <th scope="col" class="num">Preço</th><th scope="col">Situação</th>
+    </tr></thead>
+    <tbody>
+      {% for p in produtos %}
+      <tr {% if not p.ativo %}class="inativo"{% endif %}>
+        <td class="codigo">{{ p.codigo }}</td>
+        <td><a class="nome-link" href="{{ url_for('produto', pid=p.id) }}">{{ p.nome }}</a></td>
+        <td class="num"><span class="com-medidor"><span class="valor">{{ p.estoque_atual }}</span>{{ medidor(p.nivel, 'Nível do estoque: ' ~ p.estoque_atual) }}</span></td>
+        <td class="num">{{ p.estoque_minimo }}</td>
+        <td class="num">{{ p.preco|moeda }}</td>
+        <td>{% if p.ativo %}<span class="selo {{ p.nivel.classe }}">{{ p.situacao }}</span>{% else %}<span class="selo inativo">Inativo</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="vazio">Nenhum produto nesta categoria.{% if url_novo_produto %} <a href="{{ url_novo_produto }}">Cadastrar o primeiro produto</a>.{% endif %}</p>
+{% endif %}
+{% endblock %}

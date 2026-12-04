@@ -3,23 +3,57 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>{% block titulo %}Gestão de Estoque{% endblock %}</title>
+  <link rel="icon" href="{{ url_for('static', filename='icone.svg') }}" type="image/svg+xml">
   <link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
 </head>
 <body>
+{# Ícones do menu. Ficam num sprite para o CSP (sem estilo inline) continuar valendo. #}
+<svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-painel" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v4h-7zM13 11h7v9h-7zM4 14h7v6H4z"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8L3 12z"/><circle cx="7.5" cy="8.5" r="1.3"/></symbol>
+    <symbol id="i-caixa" viewBox="0 0 24 24"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5v-9z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></symbol>
+    <symbol id="i-fluxo" viewBox="0 0 24 24"><path d="M4 8h14m-4-4 4 4-4 4M20 16H6m4-4-4 4 4 4"/></symbol>
+    <symbol id="i-caminhao" viewBox="0 0 24 24"><path d="M2 6h11v11H2zM13 9.5h4l4 3.5v4h-8"/><circle cx="6.5" cy="17.5" r="1.9"/><circle cx="17" cy="17.5" r="1.9"/></symbol>
+    <symbol id="i-grafico" viewBox="0 0 24 24"><path d="M4 4v16h16M8 16v-5M13 16V7M18 16v-8"/></symbol>
+    <symbol id="i-pessoas" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.6 2.7-6 6-6s6 2.4 6 6M16 5.3a3.2 3.2 0 0 1 0 5.4M18 14.5c1.8.8 3 2.7 3 5.5"/></symbol>
+    <symbol id="i-usuario" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c0-4 3-6.5 7-6.5s7 2.5 7 6.5"/></symbol>
+    <symbol id="i-escudo" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.2 7.8 8 9 4.8-1.2 8-4.5 8-9V6l-8-3zM9 12l2.2 2.2L15.5 10"/></symbol>
+    <symbol id="i-seta" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-voltar" viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></symbol>
+    <symbol id="i-sair" viewBox="0 0 24 24"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></symbol>
+  </defs>
+</svg>
+{% set icones = {'Categorias': 'i-tag', 'Produtos': 'i-caixa', 'Entradas e saídas': 'i-fluxo',
+                 'Fornecedores': 'i-caminhao', 'Relatórios e consultas': 'i-grafico',
+                 'Funcionários': 'i-pessoas', 'Minha conta': 'i-usuario', 'Auditoria': 'i-escudo'} %}
 {% if usuario %}
+<a class="pular" href="#conteudo">Ir para o conteúdo</a>
 <div class="app">
   <aside class="lateral">
-    <a class="marca" href="{{ url_for('inicio') }}"><span class="fita" aria-hidden="true"></span>Estoque</a>
+    <a class="marca" href="{{ url_for('inicio') }}">
+      <span class="fita" aria-hidden="true"></span>
+      <span class="marca-texto">Estoque</span>
+    </a>
     <details class="menu-toggle">
       <summary>Menu</summary>
       <nav class="menu" aria-label="Menu principal">
+        <a class="menu-painel" href="{{ url_for('inicio') }}"
+           {% if request.endpoint == 'inicio' %}aria-current="page"{% endif %}>
+          <svg class="icone" aria-hidden="true"><use href="#i-painel"/></svg>Painel
+        </a>
         {% for gi, titulo, itens in menu %}
         <details {% if grupo == titulo %}open{% endif %}>
-          <summary>{{ titulo }}</summary>
+          <summary>
+            <svg class="icone" aria-hidden="true"><use href="#{{ icones.get(titulo, 'i-caixa') }}"/></svg>
+            <span>{{ titulo }}</span>
+            <svg class="seta" aria-hidden="true"><use href="#i-seta"/></svg>
+          </summary>
           <ul>
             {% for ii, it in itens %}
-            <li><a href="{{ url_for('operacao', gi=gi, ii=ii) }}"
+            <li><a href="{{ href_item(gi, ii, it) }}"
                    {% if item is defined and item is sameas it %}aria-current="page"{% endif %}>{{ it.rotulo }}</a></li>
             {% endfor %}
           </ul>
@@ -28,23 +62,29 @@
       </nav>
     </details>
     <div class="conta">
-      <span class="conta-nome">{{ usuario.nome }}</span>
-      <span class="conta-perfil">{{ usuario.perfil|capitalize }}</span>
+      <div class="conta-dados">
+        <span class="conta-nome">{{ usuario.nome }}</span>
+        <span class="conta-perfil">{{ usuario.perfil|capitalize }}</span>
+      </div>
       <form method="post" action="{{ url_for('sair') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button class="botao-link" type="submit">Sair</button>
+        <button class="botao-sair" type="submit">
+          <svg class="icone" aria-hidden="true"><use href="#i-sair"/></svg>Sair
+        </button>
       </form>
     </div>
   </aside>
-  <main class="conteudo">
+  <main class="conteudo" id="conteudo">
 {% else %}
 <div class="acesso">
   <aside class="acesso-marca">
     <span class="fita grande" aria-hidden="true"></span>
-    <p class="acesso-nome">Estoque</p>
-    <p class="acesso-frase">Entradas, saídas e reposição num só lugar.</p>
+    <div>
+      <p class="acesso-nome">Estoque</p>
+      <p class="acesso-frase">Entradas, saídas e reposição num só lugar.</p>
+    </div>
   </aside>
-  <main class="acesso-form">
+  <main class="acesso-form" id="conteudo">
 {% endif %}
     {% for categoria, mensagem in get_flashed_messages(with_categories=true) %}
     <p class="aviso {{ categoria }}" role="status">{{ mensagem }}</p>
