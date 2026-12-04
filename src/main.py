@@ -526,6 +526,7 @@ MENUS = [
         Item("Estoque atual", "relatorios", "relatorio_estoque"),
         Item("Produtos com estoque baixo", "relatorios", "produtos_estoque_baixo"),
         Item("Produtos sem estoque", "relatorios", "produtos_sem_estoque"),
+        Item("Resumo por categoria", "relatorios", "resumo_por_categoria"),
         Item("Movimentações por período", "relatorios", "movimentacoes_por_periodo",
              (("data_inicio", "Data inicial (AAAA-MM-DD): ", "data"),
               ("data_fim", "Data final (AAAA-MM-DD): ", "data"))),

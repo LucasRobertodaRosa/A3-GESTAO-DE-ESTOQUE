@@ -11,9 +11,11 @@ from src.relatorios import (
     indicadores_gerais,
     movimentacoes_por_periodo,
     movimentacoes_por_produto,
+    movimentacoes_recentes,
     produtos_estoque_baixo,
     produtos_sem_estoque,
     relatorio_estoque,
+    resumo_por_categoria,
 )
 
 
@@ -185,3 +187,35 @@ def test_indicadores_com_banco_vazio():
     assert ind["total_entradas"] == 0
     assert ind["valor_total_estoque"] == 0
     fechar_conexao(conn)
+
+
+# --- resumo_por_categoria e movimentacoes_recentes --------------------------
+
+def test_resumo_por_categoria_soma_so_os_produtos_ativos(conexao):
+    resumo = {c["categoria"]: c for c in resumo_por_categoria(conexao=conexao)}
+
+    assert resumo["Bebidas"]["produtos"] == 2
+    assert resumo["Bebidas"]["unidades"] == 13           # Água 5 + Suco 8
+    assert resumo["Bebidas"]["valor_total"] == 60.5      # 5 * 2,50 + 8 * 6,00
+    assert resumo["Bebidas"]["em_alerta"] == 1           # só a Água está abaixo do mínimo
+    assert resumo["Limpeza"]["produtos"] == 1            # o produto inativo não conta
+    assert resumo["Limpeza"]["em_alerta"] == 1           # Detergente zerado
+
+
+def test_resumo_por_categoria_traz_categoria_sem_produtos_e_ordena_por_nome(conexao):
+    conexao.execute("INSERT INTO categorias (nome, descricao) VALUES ('Álcool', 'Vazia')")
+    conexao.commit()
+
+    resumo = resumo_por_categoria(conexao=conexao)
+
+    assert [c["categoria"] for c in resumo] == ["Álcool", "Bebidas", "Limpeza"]
+    vazia = resumo[0]
+    assert (vazia["produtos"], vazia["unidades"], vazia["valor_total"], vazia["em_alerta"]) == (0, 0, 0, 0)
+
+
+def test_movimentacoes_recentes_vem_da_mais_nova_e_respeita_o_limite(conexao):
+    recentes = movimentacoes_recentes(2, conexao=conexao)
+
+    assert [(m["tipo"], m["produto"]) for m in recentes] == [
+        ("SAIDA", "Detergente"), ("SAIDA", "Água"),
+    ]
