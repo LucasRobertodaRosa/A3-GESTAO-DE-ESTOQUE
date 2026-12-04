@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% from "_nivel.html" import medidor %}
+{% block titulo %}{{ produto.nome }} — Estoque{% endblock %}
+{% block conteudo %}
+<header class="pagina-topo">
+  <div>
+    <a class="voltar" href="{{ url_for('categoria', cid=categoria.id) if categoria else url_for('categorias') }}">
+      <svg class="icone" aria-hidden="true"><use href="#i-voltar"/></svg>{{ categoria.nome if categoria else 'Categorias' }}</a>
+    <h1>{{ produto.nome }}</h1>
+    <p class="subtitulo"><span class="codigo">{{ produto.codigo }}</span>
+      {% if not produto.ativo %}<span class="selo inativo">Inativo</span>{% endif %}</p>
+  </div>
+  <div class="atalhos">
+    {% if url_entrada %}<a class="botao" href="{{ url_entrada }}">Registrar entrada</a>{% endif %}
+    {% if url_saida %}<a class="botao secundario" href="{{ url_saida }}">Registrar saída</a>{% endif %}
+    {% if url_ajuste %}<a class="botao secundario" href="{{ url_ajuste }}">Ajustar contagem</a>{% endif %}
+  </div>
+</header>
+
+<section class="nivel-grande {{ produto.nivel.classe }}" aria-label="Nível do estoque">
+  <div class="nivel-numero">
+    <span class="nivel-valor">{{ produto.estoque_atual }}</span>
+    <span class="nivel-legenda">unidades em estoque, mínimo de {{ produto.estoque_minimo }}</span>
+  </div>
+  {{ medidor(produto.nivel, produto.nome ~ ': ' ~ produto.estoque_atual ~ ' unidades, mínimo ' ~ produto.estoque_minimo) }}
+  <span class="selo {{ produto.nivel.classe }}">{{ produto.situacao }}</span>
+</section>
+
+<dl class="resumo" aria-label="Dados do produto">
+  <div><dt>Preço unitário</dt><dd>{{ produto.preco|moeda }}</dd></div>
+  <div><dt>Valor em estoque</dt><dd>{{ produto.valor_total|moeda }}</dd></div>
+  <div><dt>Já entraram</dt><dd>{{ entradas }}</dd></div>
+  <div><dt>Já saíram</dt><dd>{{ saidas }}</dd></div>
+</dl>
+
+<section aria-labelledby="titulo-historico" class="bloco">
+  <h2 id="titulo-historico">Movimentações</h2>
+  {% if historico %}
+  <div class="tabela-rolavel">
+    <table>
+      <thead><tr><th scope="col">Quando</th><th scope="col">Tipo</th><th scope="col" class="num">Qtd.</th><th scope="col">Responsável</th><th scope="col">Origem ou destino</th></tr></thead>
+      <tbody>
+        {% for m in historico %}
+        <tr>
+          <td class="data">{{ m.data }}</td>
+          <td><span class="selo {{ m.selo }}">{{ m.tipo_texto }}</span></td>
+          <td class="num">{{ m.sinal }}{{ m.quantidade }}</td>
+          <td>{{ m.funcionario or '-' }}</td>
+          <td>{{ m.fornecedor or m.observacao or '-' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="total">{% if total_historico > historico|length %}Mostrando as {{ historico|length }} mais recentes de {{ total_historico }}.
+    {% if url_historico %}<a href="{{ url_historico }}">Ver todas</a>{% endif %}{% else %}{{ total_historico }} movimentaç{{ 'ão' if total_historico == 1 else 'ões' }}{% endif %}</p>
+  {% else %}
+  <p class="vazio">Este produto ainda não teve movimentações.</p>
+  {% endif %}
+</section>
+
+<div class="acoes-produto">
+  {% if url_editar %}<a class="botao secundario" href="{{ url_editar }}">Editar produto</a>{% endif %}
+  {% if url_situacao %}<a class="botao secundario perigo" href="{{ url_situacao }}">{{ 'Desativar produto' if produto.ativo else 'Reativar produto' }}</a>{% endif %}
+</div>
+{% endblock %}

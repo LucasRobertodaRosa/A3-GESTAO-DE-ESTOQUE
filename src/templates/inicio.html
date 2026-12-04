@@ -13,28 +13,80 @@
 </header>
 
 <dl class="resumo" aria-label="Indicadores gerais">
+  <div class="principal"><dt>Valor do estoque</dt><dd>{{ indicadores.valor_total_estoque|moeda }}</dd></div>
   <div><dt>Produtos ativos</dt><dd>{{ indicadores.total_produtos }}</dd></div>
   <div><dt>Unidades em estoque</dt><dd>{{ indicadores.unidades_em_estoque }}</dd></div>
-  <div><dt>Valor do estoque</dt><dd>{{ indicadores.valor_total_estoque|moeda }}</dd></div>
-  <div><dt>Entradas e saídas</dt><dd>{{ indicadores.total_entradas }} <span class="separador">/</span> {{ indicadores.total_saidas }}</dd></div>
+  <div class="{{ 'alerta' if indicadores.produtos_sem_estoque or indicadores.produtos_abaixo_minimo }}">
+    <dt>Precisam de reposição</dt>
+    <dd>{{ indicadores.produtos_sem_estoque + indicadores.produtos_abaixo_minimo }}</dd>
+    <dd class="detalhe">{{ indicadores.produtos_sem_estoque }} sem estoque, {{ indicadores.produtos_abaixo_minimo }} abaixo do mínimo</dd>
+  </div>
 </dl>
 
-<section aria-labelledby="titulo-repor" class="repor">
-  <h2 id="titulo-repor">Para repor{% if total_repor %} <span class="contagem">{{ total_repor }}</span>{% endif %}</h2>
-  {% if repor %}
-  <ul class="lista-repor">
-    {% for p in repor %}
-    {% set texto = 'Sem estoque' if p.nivel.classe == 'zero' else p.estoque_atual ~ ' de ' ~ p.estoque_minimo ~ ' no mínimo' %}
-    <li>
-      <div class="repor-nome"><strong>{{ p.nome }}</strong><span class="codigo">{{ p.codigo }}</span></div>
-      {{ medidor(p.nivel, p.nome ~ ': ' ~ texto) }}
-      <span class="selo {{ p.nivel.classe }}">{{ texto }}</span>
-    </li>
-    {% endfor %}
-  </ul>
-  {% if total_repor > repor|length %}<p class="dica">Mostrando {{ repor|length }} de {{ total_repor }}. A lista completa está em Relatórios e consultas.</p>{% endif %}
+<div class="painel-colunas">
+  <section aria-labelledby="titulo-repor" class="bloco repor">
+    <h2 id="titulo-repor">Para repor{% if total_repor %} <span class="contagem">{{ total_repor }}</span>{% endif %}</h2>
+    {% if repor %}
+    <ul class="lista-repor">
+      {% for p in repor %}
+      {% set texto = 'Sem estoque' if p.nivel.classe == 'zero' else p.estoque_atual ~ ' de ' ~ p.estoque_minimo ~ ' no mínimo' %}
+      <li>
+        <div class="repor-nome"><strong>{{ p.nome }}</strong><span class="codigo">{{ p.codigo }}</span></div>
+        {{ medidor(p.nivel, p.nome ~ ': ' ~ texto) }}
+        <span class="selo {{ p.nivel.classe }}">{{ texto }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% if total_repor > repor|length %}<p class="dica">Mostrando {{ repor|length }} de {{ total_repor }}. A lista completa está em Relatórios e consultas.</p>{% endif %}
+    {% else %}
+    <p class="vazio">Nenhum produto abaixo do estoque mínimo.</p>
+    {% endif %}
+  </section>
+
+  <section aria-labelledby="titulo-categorias" class="bloco">
+    <h2 id="titulo-categorias">Valor por categoria</h2>
+    {% if por_categoria %}
+    <ul class="barras">
+      {% for c in por_categoria %}
+      <li>
+        <a href="{{ url_for('categoria', cid=c.id) }}">{{ c.categoria }}</a>
+        <span class="barras-valor">{{ c.valor_total|moeda }}</span>
+        <svg class="barra" viewBox="0 0 100 6" preserveAspectRatio="none" role="img"
+             aria-label="{{ c.categoria }}: {{ c.valor_total|moeda }}">
+          <rect class="trilho" width="100" height="6" rx="1.5"/>
+          <rect class="enchimento" width="{{ c.barra }}" height="6" rx="1.5"/>
+        </svg>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="vazio">Nenhuma categoria cadastrada ainda.</p>
+    {% endif %}
+  </section>
+</div>
+
+<section aria-labelledby="titulo-recentes" class="bloco">
+  <h2 id="titulo-recentes">Últimas movimentações</h2>
+  {% if recentes %}
+  <div class="tabela-rolavel">
+    <table>
+      <thead><tr><th scope="col">Quando</th><th scope="col">Tipo</th><th scope="col">Produto</th><th scope="col" class="num">Qtd.</th><th scope="col">Responsável</th></tr></thead>
+      <tbody>
+        {% for m in recentes %}
+        <tr>
+          <td class="data">{{ m.data }}</td>
+          <td><span class="selo {{ m.selo }}">{{ m.tipo_texto }}</span></td>
+          <td><strong>{{ m.produto }}</strong> <span class="codigo">{{ m.codigo }}</span></td>
+          <td class="num">{{ m.sinal }}{{ m.quantidade }}</td>
+          <td>{{ m.funcionario or '-' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if url_historico %}<p class="total"><a href="{{ url_historico }}">Ver o histórico completo</a></p>{% endif %}
   {% else %}
-  <p class="vazio">Nenhum produto abaixo do estoque mínimo.</p>
+  <p class="vazio">Nenhuma movimentação registrada ainda. Registre uma entrada para começar.</p>
   {% endif %}
 </section>
 {% endblock %}

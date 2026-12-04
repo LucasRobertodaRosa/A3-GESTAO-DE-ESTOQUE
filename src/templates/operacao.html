@@ -61,9 +61,16 @@
 {% if resultado %}
 <section class="resultado" aria-label="Resultado">
   {% if resultado.tipo == 'tabela' %}
+  {% if resultado.total > 5 %}
+  <div class="ferramentas">
+    <label class="busca"><span class="so-leitor">Filtrar a tabela</span>
+      <input type="search" placeholder="Filtrar esta tabela" data-filtrar="#tabela-resultado" autocomplete="off"></label>
+    <p class="total" data-contagem="#tabela-resultado">{{ resultado.total }} registro{{ 's' if resultado.total != 1 }}</p>
+  </div>
+  {% endif %}
   <div class="tabela-rolavel">
-    <table>
-      <thead><tr>{% for c in resultado.colunas %}<th scope="col"{% if c.numerica %} class="num"{% endif %}>{{ c.rotulo }}</th>{% endfor %}</tr></thead>
+    <table id="tabela-resultado">
+      <thead><tr>{% for c in resultado.colunas %}<th scope="col"{% if c.numerica %} class="num"{% endif %}>{% if c.acao %}<span class="so-leitor">Ações</span>{% else %}{{ c.rotulo }}{% endif %}</th>{% endfor %}</tr></thead>
       <tbody>
         {% for linha in resultado.linhas %}
         <tr>
@@ -72,6 +79,7 @@
             {% if cel.nivel %}
             <span class="com-medidor"><span class="valor">{{ cel.texto }}</span>{{ medidor(cel.nivel, 'Nível do estoque: ' ~ cel.texto) }}</span>
             {% elif cel.selo %}<span class="selo {{ cel.selo }}">{{ cel.texto }}</span>
+            {% elif cel.href %}<a class="{{ 'acao-link' if cel.texto == 'Editar' and cel.classe == 'acao' else 'nome-link' }}" href="{{ cel.href }}">{{ cel.texto }}</a>
             {% else %}{{ cel.texto }}{% endif %}
           </td>
           {% endfor %}
@@ -80,8 +88,8 @@
       </tbody>
     </table>
   </div>
-  <p class="total">{{ resultado.total }} registro{{ 's' if resultado.total != 1 }}
-    {% if url_csv %}· <a class="link-csv" href="{{ url_csv }}" download>Baixar CSV</a>{% endif %}</p>
+  <p class="total">{% if resultado.total <= 5 %}<span>{{ resultado.total }} registro{{ 's' if resultado.total != 1 }}</span>{% endif %}
+    {% if url_csv %}<a class="link-csv" href="{{ url_csv }}" download>Baixar CSV</a>{% endif %}</p>
   {% elif resultado.tipo == 'detalhes' %}
   <dl class="detalhes">
     {% for chave, valor in resultado.pares %}<dt>{{ chave }}</dt><dd>{{ valor }}</dd>{% endfor %}

@@ -45,13 +45,24 @@ from flask import (
 from flask_wtf.csrf import CSRFError, CSRFProtect
 
 try:
-    from src import auditoria, autenticacao, banco, funcionarios, main, relatorios
+    from src import (
+        auditoria,
+        autenticacao,
+        banco,
+        categorias,
+        funcionarios,
+        main,
+        produtos,
+        relatorios,
+    )
 except ImportError:  # quando executado de dentro da pasta src
     import auditoria
     import autenticacao
     import banco
+    import categorias
     import funcionarios
     import main
+    import produtos
     import relatorios
 
 BLOQUEIO_SEGUNDOS = 60
@@ -133,6 +144,48 @@ def _localizar(gi, ii):
         return titulo, itens[ii]
     except IndexError:
         abort(404)
+
+
+# Funções de menu que ganham uma página própria (mais rica que a tabela genérica).
+PAGINAS_PROPRIAS = {"listar_categorias": "categorias"}
+
+# Função de edição de cada cadastro: vira o botão "Editar" nas listagens.
+FUNCAO_DE_EDICAO = {
+    "categorias": "editar_categoria",
+    "produtos": "editar_produto",
+    "fornecedores": "editar_fornecedor",
+    "funcionarios": "editar_funcionario",
+}
+
+
+def _achar_item(funcao):
+    """(gi, ii, item, titulo do grupo) da opção de menu com esta função, ou None."""
+    for gi, (titulo, itens) in enumerate(main.MENUS):
+        for ii, item in enumerate(itens):
+            if item.funcao == funcao:
+                return gi, ii, item, titulo
+    return None
+
+
+def _url_da_acao(funcao, perfil, **parametros):
+    """Endereço da opção de menu, ou None se o perfil não pode usá-la."""
+    achado = _achar_item(funcao)
+    if achado is None or perfil not in achado[2].perfis:
+        return None
+    return url_for("operacao", gi=achado[0], ii=achado[1], **parametros)
+
+
+def _href_do_item(gi, ii, item):
+    endpoint = PAGINAS_PROPRIAS.get(item.funcao)
+    return url_for(endpoint) if endpoint else url_for("operacao", gi=gi, ii=ii)
+
+
+def _produto_com_nivel(produto):
+    """Produto (dict de produtos.py) com o medidor e a situação já calculados."""
+    nivel = _nivel(produto["estoque_atual"], produto["estoque_minimo"])
+    rotulo = {"ok": "Em dia", "baixo": "Baixo", "zero": "Sem estoque"}[nivel["classe"]]
+    return {**produto, "nivel": nivel, "situacao": rotulo,
+            "valor_total": produto["preco"] * produto["estoque_atual"]}
 
 
 # --------------------------------------------------------------------------
@@ -376,7 +429,36 @@ def _com_nome_da_categoria(resultado, conexao):
     return novas[0] if unico else novas
 
 
-def _preparar_resultado(resultado):
+def _href_da_celula(chave, linha, ligacoes):
+    """Para onde a célula leva, se ela for o nome de um produto ou de uma categoria."""
+    if chave in ("nome", "produto") and "codigo" in linha and (
+            "estoque_atual" in linha or chave == "produto"):
+        pid = linha.get("id") if "estoque_atual" in linha else None
+        pid = pid or ligacoes["produto_por_codigo"].get(linha["codigo"])
+        return url_for("produto", pid=pid) if pid else None
+    if chave == "categoria":
+        cid = (linha.get("id") if "produtos" in linha
+               else ligacoes["categoria_por_nome"].get(linha.get("categoria")))
+        return url_for("categoria", cid=cid) if cid else None
+    if (chave == "nome" and ligacoes["modulo"] == "categorias"
+            and "descricao" in linha and linha.get("id")):
+        return url_for("categoria", cid=linha["id"])
+    return None
+
+
+def _ligacoes(conexao, item, perfil):
+    """O que a tabela precisa para virar links: ids por código e por nome, e o Editar."""
+    return {
+        "modulo": item.modulo,
+        "perfil": perfil,
+        "produto_por_codigo": {
+            r["codigo"]: r["id"] for r in conexao.execute("SELECT id, codigo FROM produtos")},
+        "categoria_por_nome": {
+            r["nome"]: r["id"] for r in conexao.execute("SELECT id, nome FROM categorias")},
+    }
+
+
+def _preparar_resultado(resultado, ligacoes=None):
     """Transforma o retorno de uma função em algo que o template desenha."""
     if isinstance(resultado, bool):
         return {"tipo": "texto", "texto": "Operação concluída com sucesso."
@@ -398,7 +480,7 @@ def _preparar_resultado(resultado):
             for coluna in linha:
                 if coluna not in colunas:
                     colunas.append(coluna)
-        return {
+        tabela = {
             "tipo": "tabela",
             "colunas": [
                 {"rotulo": ROTULOS_DE_COLUNA.get(c, c.replace("_", " ").capitalize()),
@@ -408,10 +490,31 @@ def _preparar_resultado(resultado):
             "linhas": [[_celula(c, linha.get(c), linha) for c in colunas] for linha in linhas],
             "total": len(linhas),
         }
+        if ligacoes:
+            _ligar_tabela(tabela, colunas, linhas, ligacoes)
+        return tabela
     pares = [(ROTULOS_DE_COLUNA.get(str(k), str(k).replace("_", " ").capitalize()),
               _formatar(v))
              for k, v in main._como_dict(resultado).items()]
     return {"tipo": "detalhes", "pares": pares}
+
+
+def _ligar_tabela(tabela, colunas, linhas, ligacoes):
+    """Põe links nos nomes e, quando o perfil pode, uma coluna "Editar"."""
+    for linha, celulas in zip(linhas, tabela["linhas"]):
+        for chave, celula in zip(colunas, celulas):
+            celula["href"] = _href_da_celula(chave, linha, ligacoes)
+
+    funcao = FUNCAO_DE_EDICAO.get(ligacoes["modulo"])
+    if not funcao or "id" not in colunas:
+        return
+    urls = [_url_da_acao(funcao, ligacoes["perfil"], id=linha["id"]) for linha in linhas]
+    if not any(urls):
+        return
+    tabela["colunas"].append({"rotulo": "", "numerica": False, "acao": True})
+    for celulas, url in zip(tabela["linhas"], urls):
+        celulas.append({"texto": "Editar", "href": url, "classe": "acao",
+                        "classes": ["acao"], "selo": None, "nivel": None})
 
 
 def _sem_acento(texto):
@@ -461,6 +564,21 @@ def _produtos_para_repor(conexao, limite=8):
     ]
     itens.sort(key=lambda i: (i["estoque_atual"] > 0, i["estoque_atual"] - i["estoque_minimo"]))
     return itens[:limite], len(itens)
+
+
+def _movimentacao_para_tela(m):
+    """Uma movimentação (de relatorios.py) com data legível e selo de tipo."""
+    entrada = m["tipo"] == "ENTRADA"
+    return {**m, "data": _data_hora(m["data_hora"]),
+            "selo": "entrada" if entrada else "saida",
+            "tipo_texto": "Entrada" if entrada else "Saída",
+            "sinal": "+" if entrada else "−"}
+
+
+def _com_barras(resumo):
+    """Acrescenta a largura (0 a 100) da barra de valor de cada categoria."""
+    maior = max((c["valor_total"] for c in resumo), default=0) or 1
+    return [{**c, "barra": round(c["valor_total"] / maior * 100, 1)} for c in resumo]
 
 
 def _mensagem_sucesso(resultado):
@@ -515,6 +633,7 @@ def criar_app(caminho_banco=None, config=None):
         return {
             "usuario": usuario,
             "menu": _menus_visiveis(usuario["perfil"]) if usuario else [],
+            "href_item": _href_do_item,
         }
 
     @app.teardown_appcontext
@@ -659,12 +778,81 @@ def criar_app(caminho_banco=None, config=None):
     def inicio():
         conexao = _conexao()
         repor, total_repor = _produtos_para_repor(conexao)
+        por_categoria = relatorios.resumo_por_categoria(conexao=conexao)
         return render_template(
             "inicio.html",
             indicadores=relatorios.indicadores_gerais(conexao=conexao),
             repor=repor,
             total_repor=total_repor,
             atalhos=_atalhos(g.usuario["perfil"]),
+            recentes=[_movimentacao_para_tela(m)
+                      for m in relatorios.movimentacoes_recentes(8, conexao=conexao)],
+            por_categoria=_com_barras(por_categoria),
+            url_historico=_url_da_acao("listar_movimentacoes", g.usuario["perfil"]),
+        )
+
+    @app.get("/categorias", endpoint="categorias")
+    def categorias_pagina():
+        achado = _achar_item("listar_categorias")
+        resumo = relatorios.resumo_por_categoria(conexao=_conexao())
+        perfil = g.usuario["perfil"]
+        return render_template(
+            "categorias.html",
+            categorias=_com_barras(resumo),
+            item=achado[2], grupo=achado[3],
+            url_nova=_url_da_acao("cadastrar_categoria", perfil),
+        )
+
+    @app.get("/categorias/<int:cid>")
+    def categoria(cid):
+        dados = categorias.buscar_categoria(cid)
+        if dados is None:
+            abort(404)
+        perfil = g.usuario["perfil"]
+        lista = [_produto_com_nivel(p)
+                 for p in produtos.listar_produtos(incluir_inativos=True, categoria_id=cid)]
+        ativos = [p for p in lista if p["ativo"]]
+        achado = _achar_item("listar_categorias")
+        return render_template(
+            "categoria.html",
+            categoria=dados, produtos=lista, item=achado[2], grupo=achado[3],
+            resumo={
+                "produtos": len(ativos),
+                "unidades": sum(p["estoque_atual"] for p in ativos),
+                "valor": sum(p["valor_total"] for p in ativos),
+                "alertas": sum(1 for p in ativos if p["nivel"]["classe"] != "ok"),
+            },
+            url_editar=_url_da_acao("editar_categoria", perfil, id=cid),
+            url_novo_produto=_url_da_acao("cadastrar_produto", perfil, categoria_id=cid),
+        )
+
+    @app.get("/produtos/<int:pid>")
+    def produto(pid):
+        dados = produtos.buscar_produto(pid)
+        if dados is None:
+            abort(404)
+        perfil = g.usuario["perfil"]
+        cat = categorias.buscar_categoria(dados["categoria_id"])
+        historico = relatorios.movimentacoes_por_produto(pid, conexao=_conexao())
+        entradas = sum(m["quantidade"] for m in historico if m["tipo"] == "ENTRADA")
+        saidas = sum(m["quantidade"] for m in historico if m["tipo"] == "SAIDA")
+        achado = _achar_item("listar_produtos")
+        return render_template(
+            "produto.html",
+            produto=_produto_com_nivel(dados), categoria=cat,
+            item=achado[2], grupo=achado[3],
+            historico=[_movimentacao_para_tela(m) for m in historico[:15]],
+            total_historico=len(historico), entradas=entradas, saidas=saidas,
+            url_entrada=_url_da_acao("registrar_entrada", perfil, produto_id=pid)
+            if dados["ativo"] else None,
+            url_saida=_url_da_acao("registrar_saida", perfil, produto_id=pid)
+            if dados["ativo"] else None,
+            url_ajuste=_url_da_acao("registrar_ajuste", perfil, produto_id=pid)
+            if dados["ativo"] else None,
+            url_editar=_url_da_acao("editar_produto", perfil, id=pid),
+            url_situacao=_url_da_acao(
+                "desativar_produto" if dados["ativo"] else "reativar_produto", perfil, id=pid),
+            url_historico=_url_da_acao("movimentacoes_por_produto", perfil, produto_id=pid),
         )
 
     @app.route("/m/<int:gi>/<int:ii>", methods=["GET", "POST"])
@@ -739,7 +927,8 @@ def criar_app(caminho_banco=None, config=None):
             return redirect(request.path)
 
         contexto_base["resultado"] = _preparar_resultado(
-            _com_nome_da_categoria(resultado, _conexao()))
+            _com_nome_da_categoria(resultado, _conexao()),
+            _ligacoes(_conexao(), item, g.usuario["perfil"]))
         if isinstance(resultado, (list, tuple)) and resultado:
             parametros = {c["nome"]: formulario.get(c["nome"], "").strip()
                           for c in campos if formulario.get(c["nome"], "").strip()}
